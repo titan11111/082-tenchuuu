@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>忍者の暗殺ミッション</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- スタート画面 -->
+    <div id="startScreen" class="screen">
+        <h1>🥷 忍者の暗殺ミッション</h1>
+        <p>月明かりの城に忍び込み、殿様を打ち取れ</p>
+        <button id="startBtn" class="btn">ゲームスタート</button>
+    </div>
+
+    <!-- 説明画面 -->
+    <div id="tutorialScreen" class="screen hidden">
+        <h2>📖 遊び方</h2>
+        <div class="tutorial-content">
+            <p>🎯 <strong>目的</strong><br>殿様に近づき、暗殺を成功させよ</p>
+            <p>🕹️ <strong>移動</strong><br>PC: 矢印キー（↑↓←→）<br>スマホ: 画面左下の十字ボタン</p>
+            <p>⚔️ <strong>武器（いつでも使える）</strong><br>
+                <span class="key-display">A</span> 刀で斬る - 無制限<br>
+                <span class="key-display">B</span> 爆弾を投げる - 各ステージ1個<br>
+                <span class="key-display">C</span> 手裏剣を投げる - 各ステージ3個
+            </p>
+            <p>🪴 <strong>隠れる</strong><br>植木鉢や木箱、屏風に隠れると敵に見つからない</p>
+            <p>⚠️ <strong>警戒レベル</strong><br>見つかると警戒レベル上昇。100%でゲームオーバー</p>
+        </div>
+        <button id="tutorialBtn" class="btn">ミッション開始</button>
+    </div>
+
+    <!-- ゲーム画面 -->
+    <div id="gameScreen" class="screen hidden">
+        <!-- ステータス表示 -->
+        <div id="statusBar">
+            <div id="stageInfo">ステージ <span id="currentStage">1</span> / 5</div>
+            <div id="alertLevel">⚠️ 警戒度: <span id="alertValue">0</span>%</div>
+            <div id="timer">⏱️ <span id="timeDisplay">0.0</span>秒</div>
+            <div id="weapons">
+                <span class="weapon-display">🗡️<span class="key-label">A</span>: ∞</span>
+                <span class="weapon-display">💣<span class="key-label">B</span>: <span id="bombCount">1</span></span>
+                <span class="weapon-display">⭐<span class="key-label">C</span>: <span id="shurikenCount">3</span></span>
+            </div>
+        </div>
+
+        <!-- ゲームキャンバス -->
+        <canvas id="gameCanvas"></canvas>
+
+        <!-- 操作ガイド -->
+        <div id="controlGuide">
+            <div class="guide-item"><span class="key-display">A</span> 刀で斬る</div>
+            <div class="guide-item"><span class="key-display">B</span> 爆弾</div>
+            <div class="guide-item"><span class="key-display">C</span> 手裏剣</div>
+        </div>
+
+        <!-- 暗殺ボタン -->
+        <div id="assassinateBtn" class="hidden">
+            <button id="assassinateButton" class="btn assassinate-btn">🗡️ 暗殺する</button>
+        </div>
+
+        <!-- スマホ用コントローラー -->
+        <div id="mobileControls">
+            <!-- 移動ボタン -->
+            <div id="dpad">
+                <button class="dpad-btn" id="upBtn">↑</button>
+                <button class="dpad-btn" id="leftBtn">←</button>
+                <button class="dpad-btn" id="downBtn">↓</button>
+                <button class="dpad-btn" id="rightBtn">→</button>
+                <div class="dpad-center"></div>
+            </div>
+            
+            <!-- 攻撃ボタン -->
+            <div id="attackButtons">
+                <button class="attack-btn" id="btnA">
+                    <div class="btn-label">A</div>
+                    <div class="btn-icon">🗡️</div>
+                    <div class="btn-name">刀</div>
+                </button>
+                <button class="attack-btn" id="btnB">
+                    <div class="btn-label">B</div>
+                    <div class="btn-icon">💣</div>
+                    <div class="btn-name">爆弾</div>
+                </button>
+                <button class="attack-btn" id="btnC">
+                    <div class="btn-label">C</div>
+                    <div class="btn-icon">⭐</div>
+                    <div class="btn-name">手裏剣</div>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ステージクリア画面 -->
+    <div id="clearScreen" class="screen hidden">
+        <h2>✨ ステージクリア！</h2>
+        <p id="clearTime"></p>
+        <p id="clearAlert"></p>
+        <button id="nextStageBtn" class="btn">次のステージへ</button>
+    </div>
+
+    <!-- ゲームクリア画面 -->
+    <div id="gameCompleteScreen" class="screen hidden">
+        <div class="ending-container">
+            <canvas id="endingCanvas"></canvas>
+            <div class="ending-content">
+                <h2 class="ending-title">🎉 暗殺任務完了 🎉</h2>
+                <div class="scroll-container">
+                    <div class="scroll-paper">
+                        <h3>📜 任務報告書</h3>
+                        <div class="mission-stats">
+                            <p>全ての殿様を打ち取った！</p>
+                            <p class="stat-line">⏱️ 総クリアタイム: <span id="totalTime" class="stat-value">0.0秒</span></p>
+                            <p class="stat-line">🏆 達成ステージ: <span class="stat-value">5 / 5</span></p>
+                            <p class="stat-line">🥷 忍者ランク: <span id="ninjaRank" class="stat-value">伝説の忍</span></p>
+                        </div>
+                        <div class="achievement">
+                            <p class="achievement-title">🌟 称号獲得</p>
+                            <p class="achievement-name" id="achievementName">『影の暗殺者』</p>
+                        </div>
+                    </div>
+                </div>
+                <button id="restartBtn" class="btn ending-btn">もう一度遊ぶ</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ゲームオーバー画面 -->
+    <div id="gameOverScreen" class="screen hidden">
+        <h2>💀 任務失敗</h2>
+        <p id="gameOverMessage">警戒レベルが最大に達した...</p>
+        <button id="retryBtn" class="btn">もう一度</button>
+        <button id="titleBtn" class="btn btn-secondary">タイトルへ</button>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
