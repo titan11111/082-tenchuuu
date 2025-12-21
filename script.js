@@ -24,12 +24,12 @@ let gameState = {
     alertLevel: 0
 };
 
-// BGM管理
+// BGM管理 - 4つの場面で使用
 let bgm = {
-    title: null,        // タイトル/メニュー用
-    gameplay: null,     // ゲーム中（通常）
-    tense: null,        // 警戒度上昇時
-    ending: null,       // エンディング
+    title: null,        // 場面1: タイトル/メニュー/チュートリアル画面用 (Moonlit Shadows.mp3)
+    gameplay: null,     // 場面2: ゲーム中（通常・警戒度50%未満） (Shadow in the Fog.mp3)
+    tense: null,        // 場面3: ゲーム中（警戒度50%以上・緊張シーン） (Shadow in the Fog (1).mp3)
+    ending: null,       // 場面4: エンディング/ゲームクリア画面用 (Moonlit Shadows (1).mp3)
     current: null       // 現在再生中のBGM
 };
 
@@ -247,6 +247,17 @@ function resizeCanvas() {
 function showScreen(screenId) {
     document.querySelectorAll('.screen').forEach(s => s.classList.add('hidden'));
     document.getElementById(screenId).classList.remove('hidden');
+    
+    // 画面に応じてBGMを切り替え（ゲーム画面以外の場合のみ）
+    if (screenId === 'startScreen' || screenId === 'tutorialScreen') {
+        // タイトル/チュートリアル画面ではタイトルBGMを再生
+        if (bgm.current !== bgm.title) {
+            playBGM('title');
+        }
+    } else if (screenId === 'gameOverScreen') {
+        // ゲームオーバー画面ではBGMを停止（既にgameOver関数で停止済み）
+        // ここでは何もしない
+    }
 }
 
 function startGame() {
@@ -263,22 +274,22 @@ function resetGame() {
 
 // BGMの初期化
 function initBGM() {
-    // タイトル/メニュー用
+    // 場面1: タイトル/メニュー/チュートリアル画面用
     bgm.title = new Audio('audio/Moonlit Shadows.mp3');
     bgm.title.loop = true;
     bgm.title.volume = 0.5;
     
-    // ゲーム中（通常）
+    // 場面2: ゲーム中（通常・警戒度50%未満）
     bgm.gameplay = new Audio('audio/Shadow in the Fog.mp3');
     bgm.gameplay.loop = true;
     bgm.gameplay.volume = 0.4;
     
-    // 警戒度上昇時
+    // 場面3: ゲーム中（警戒度50%以上・緊張シーン）
     bgm.tense = new Audio('audio/Shadow in the Fog (1).mp3');
     bgm.tense.loop = true;
     bgm.tense.volume = 0.5;
     
-    // エンディング
+    // 場面4: エンディング/ゲームクリア画面用
     bgm.ending = new Audio('audio/Moonlit Shadows (1).mp3');
     bgm.ending.loop = false;
     bgm.ending.volume = 0.6;
@@ -1359,14 +1370,20 @@ function stopBGM() {
 }
 
 // BGMを再生（タイプ指定）
+// type: 'title' (場面1), 'gameplay' (場面2), 'tense' (場面3), 'ending' (場面4)
 function playBGM(type) {
     stopBGM();
     
     const bgmToPlay = bgm[type];
-    if (!bgmToPlay) return;
+    if (!bgmToPlay) {
+        console.log(`BGM type "${type}" not found`);
+        return;
+    }
     
     try {
         bgm.current = bgmToPlay;
+        // 再生位置を最初に戻す（ループ用）
+        bgmToPlay.currentTime = 0;
         const playPromise = bgmToPlay.play();
         if (playPromise !== undefined) {
             playPromise.catch(error => {
@@ -1379,17 +1396,17 @@ function playBGM(type) {
     }
 }
 
-// 警戒度に応じてBGMを切り替え
+// 警戒度に応じてBGMを切り替え（場面2と場面3の切り替え）
 function updateBGMByAlertLevel() {
     if (!gameState.isPlaying) return;
     
-    // 警戒度が50%以上の場合は緊張感のあるBGMに
+    // 場面3: 警戒度が50%以上の場合は緊張感のあるBGMに
     if (gameState.alertLevel >= 50) {
         if (bgm.current !== bgm.tense) {
             playBGM('tense');
         }
     } else {
-        // 通常のゲームBGM
+        // 場面2: 通常のゲームBGM
         if (bgm.current !== bgm.gameplay) {
             playBGM('gameplay');
         }
