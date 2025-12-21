@@ -21,9 +21,16 @@ let gameState = {
     totalTime: 0,
     shurikenCount: 3,
     bombCount: 1,
-    alertLevel: 0,
-    bgmOscillator: null,
-    bgmGain: null
+    alertLevel: 0
+};
+
+// BGM管理
+let bgm = {
+    title: null,        // タイトル/メニュー用
+    gameplay: null,     // ゲーム中（通常）
+    tense: null,        // 警戒度上昇時
+    ending: null,       // エンディング
+    current: null       // 現在再生中のBGM
 };
 
 let player = { x: 0, y: 0, width: 30, height: 40, speed: GAME_CONFIG.playerSpeed, isHiding: false, direction: 0 };
@@ -39,6 +46,9 @@ function init() {
     
     // キャンバスの初期リサイズ
     resizeCanvas();
+    
+    // BGMの初期化
+    initBGM();
     
     try {
         audioContext = new (window.AudioContext || window.webkitAudioContext)();
@@ -118,6 +128,10 @@ function setupEventListeners() {
     // スタートボタン - タッチ最適化
     const startBtn = document.getElementById('startBtn');
     addTouchOptimizedListener(startBtn, () => {
+        // 初回タップ時にタイトルBGMを開始（iOS Safari対応）
+        if (!bgm.current) {
+            playBGM('title');
+        }
         showScreen('tutorialScreen');
         playSound('select');
     });
@@ -135,10 +149,12 @@ function setupEventListeners() {
     addTouchOptimizedListener(document.getElementById('retryBtn'), () => {
         startStage(gameState.currentStage);
         showScreen('gameScreen');
+        playBGM('gameplay'); // リトライ時はゲームBGMを開始
     });
     addTouchOptimizedListener(document.getElementById('titleBtn'), () => {
         stopBGM();
         resetGame();
+        playBGM('title');
         showScreen('startScreen');
     });
     addTouchOptimizedListener(document.getElementById('assassinateButton'), assassinateLord);
@@ -238,11 +254,43 @@ function startGame() {
     resetGame();
     startStage(1);
     showScreen('gameScreen');
-    startBGM();
+    playBGM('gameplay');
 }
 
 function resetGame() {
-    gameState = { currentStage: 1, totalStages: 5, isPlaying: false, startTime: 0, elapsedTime: 0, totalTime: 0, shurikenCount: 3, bombCount: 1, alertLevel: 0, bgmOscillator: null, bgmGain: null };
+    gameState = { currentStage: 1, totalStages: 5, isPlaying: false, startTime: 0, elapsedTime: 0, totalTime: 0, shurikenCount: 3, bombCount: 1, alertLevel: 0 };
+}
+
+// BGMの初期化
+function initBGM() {
+    // タイトル/メニュー用
+    bgm.title = new Audio('audio/Moonlit Shadows.mp3');
+    bgm.title.loop = true;
+    bgm.title.volume = 0.5;
+    
+    // ゲーム中（通常）
+    bgm.gameplay = new Audio('audio/Shadow in the Fog.mp3');
+    bgm.gameplay.loop = true;
+    bgm.gameplay.volume = 0.4;
+    
+    // 警戒度上昇時
+    bgm.tense = new Audio('audio/Shadow in the Fog (1).mp3');
+    bgm.tense.loop = true;
+    bgm.tense.volume = 0.5;
+    
+    // エンディング
+    bgm.ending = new Audio('audio/Moonlit Shadows (1).mp3');
+    bgm.ending.loop = false;
+    bgm.ending.volume = 0.6;
+    
+    // エラーハンドリング
+    Object.values(bgm).forEach(audio => {
+        if (audio && audio instanceof Audio) {
+            audio.addEventListener('error', (e) => {
+                console.log('BGM load error:', e);
+            });
+        }
+    });
 }
 
 function startStage(stageNum) {
@@ -413,6 +461,7 @@ function updateAlertDisplay() {
 function increaseAlert(amount) {
     gameState.alertLevel = Math.min(100, gameState.alertLevel + amount);
     updateAlertDisplay();
+    updateBGMByAlertLevel(); // 警戒度に応じてBGMを切り替え
     if (gameState.alertLevel >= 100) gameOver('警戒レベルが最大に達した！');
 }
 
@@ -1259,6 +1308,7 @@ function isPlayerInEnemyVision(p, e) {
 function stageClear() {
     gameState.isPlaying = false;
     clearInterval(timerInterval);
+    stopBGM(); // ステージクリア時はBGMを停止
     playSound('clear');
     
     gameState.totalTime += gameState.elapsedTime;
@@ -1276,11 +1326,13 @@ function stageClear() {
 function nextStage() {
     startStage(gameState.currentStage + 1);
     showScreen('gameScreen');
-    startBGM();
+    playBGM('gameplay');
 }
 
 function gameComplete() {
     document.getElementById('totalTime').textContent = `総クリアタイム: ${gameState.totalTime.toFixed(1)}秒`;
+    stopBGM();
+    playBGM('ending');
     showScreen('gameCompleteScreen');
 }
 
@@ -1293,35 +1345,53 @@ function gameOver(message) {
     showScreen('gameOverScreen');
 }
 
-function startBGM() {
-    if (!audioContext) return;
-    
-    try {
-        stopBGM();
-        
-        gameState.bgmOscillator = audioContext.createOscillator();
-        gameState.bgmGain = audioContext.createGain();
-        
-        gameState.bgmOscillator.connect(gameState.bgmGain);
-        gameState.bgmGain.connect(audioContext.destination);
-        
-        gameState.bgmOscillator.frequency.value = 60;
-        gameState.bgmOscillator.type = 'sawtooth';
-        gameState.bgmGain.gain.value = 0.05;
-        
-        gameState.bgmOscillator.start();
-    } catch (e) {
-        console.log('BGM error:', e);
+// BGMを停止
+function stopBGM() {
+    if (bgm.current) {
+        try {
+            bgm.current.pause();
+            bgm.current.currentTime = 0;
+            bgm.current = null;
+        } catch (e) {
+            console.log('Stop BGM error:', e);
+        }
     }
 }
 
-function stopBGM() {
-    if (gameState.bgmOscillator) {
-        try {
-            gameState.bgmOscillator.stop();
-            gameState.bgmOscillator = null;
-        } catch (e) {
-            console.log('Stop BGM error:', e);
+// BGMを再生（タイプ指定）
+function playBGM(type) {
+    stopBGM();
+    
+    const bgmToPlay = bgm[type];
+    if (!bgmToPlay) return;
+    
+    try {
+        bgm.current = bgmToPlay;
+        const playPromise = bgmToPlay.play();
+        if (playPromise !== undefined) {
+            playPromise.catch(error => {
+                console.log('BGM play error:', error);
+                // iOS Safariなど、ユーザー操作が必要な場合は無視
+            });
+        }
+    } catch (e) {
+        console.log('BGM play error:', e);
+    }
+}
+
+// 警戒度に応じてBGMを切り替え
+function updateBGMByAlertLevel() {
+    if (!gameState.isPlaying) return;
+    
+    // 警戒度が50%以上の場合は緊張感のあるBGMに
+    if (gameState.alertLevel >= 50) {
+        if (bgm.current !== bgm.tense) {
+            playBGM('tense');
+        }
+    } else {
+        // 通常のゲームBGM
+        if (bgm.current !== bgm.gameplay) {
+            playBGM('gameplay');
         }
     }
 }
