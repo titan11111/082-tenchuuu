@@ -37,6 +37,9 @@ function init() {
     canvas.width = GAME_CONFIG.canvasWidth;
     canvas.height = GAME_CONFIG.canvasHeight;
     
+    // キャンバスの初期リサイズ
+    resizeCanvas();
+    
     try {
         audioContext = new (window.AudioContext || window.webkitAudioContext)();
     } catch (e) {
@@ -44,17 +47,103 @@ function init() {
     }
     
     setupEventListeners();
+    
+    // iOS Safari の初期化処理
+    if (/iPad|iPhone|iPod/.test(navigator.userAgent)) {
+        // タッチイベントの最適化
+        document.body.addEventListener('touchstart', (e) => {
+            // 必要に応じて処理
+        }, { passive: true });
+        
+        // ダブルタップズーム防止（既にviewportで設定済みだが念のため）
+        let lastTouchEnd = 0;
+        document.addEventListener('touchend', (e) => {
+            const now = Date.now();
+            if (now - lastTouchEnd <= 300) {
+                e.preventDefault();
+            }
+            lastTouchEnd = now;
+        }, { passive: false });
+    }
+}
+
+// ダブルタップ防止用のタイマー
+let lastTapTime = 0;
+const DOUBLE_TAP_DELAY = 300;
+
+// ダブルタップ防止付きイベントハンドラー
+function preventDoubleTap(callback) {
+    return function(e) {
+        e.preventDefault();
+        const currentTime = Date.now();
+        const tapLength = currentTime - lastTapTime;
+        if (tapLength < DOUBLE_TAP_DELAY && tapLength > 0) {
+            return; // ダブルタップを無視
+        }
+        lastTapTime = currentTime;
+        callback(e);
+    };
+}
+
+// タッチイベント最適化（300ms遅延を防ぐ）
+function addTouchOptimizedListener(element, callback) {
+    let touchStartTime = 0;
+    let touchMoved = false;
+    
+    element.addEventListener('touchstart', (e) => {
+        touchStartTime = Date.now();
+        touchMoved = false;
+    }, { passive: true });
+    
+    element.addEventListener('touchmove', (e) => {
+        touchMoved = true;
+    }, { passive: true });
+    
+    element.addEventListener('touchend', (e) => {
+        e.preventDefault();
+        const touchDuration = Date.now() - touchStartTime;
+        // タッチが短時間で移動していない場合のみ実行
+        if (!touchMoved && touchDuration < 300) {
+            callback(e);
+        }
+    }, { passive: false });
+    
+    // クリックイベントも残す（PC用）
+    element.addEventListener('click', (e) => {
+        callback(e);
+    });
 }
 
 function setupEventListeners() {
-    document.getElementById('startBtn').addEventListener('click', () => { showScreen('tutorialScreen'); playSound('select'); });
-    document.getElementById('tutorialBtn').addEventListener('click', startGame);
-    document.getElementById('nextStageBtn').addEventListener('click', nextStage);
-    document.getElementById('restartBtn').addEventListener('click', () => { resetGame(); startGame(); });
-    document.getElementById('retryBtn').addEventListener('click', () => { startStage(gameState.currentStage); showScreen('gameScreen'); });
-    document.getElementById('titleBtn').addEventListener('click', () => { stopBGM(); resetGame(); showScreen('startScreen'); });
-    document.getElementById('assassinateButton').addEventListener('click', assassinateLord);
+    // スタートボタン - タッチ最適化
+    const startBtn = document.getElementById('startBtn');
+    addTouchOptimizedListener(startBtn, () => {
+        showScreen('tutorialScreen');
+        playSound('select');
+    });
     
+    // チュートリアルボタン - タッチ最適化
+    const tutorialBtn = document.getElementById('tutorialBtn');
+    addTouchOptimizedListener(tutorialBtn, startGame);
+    
+    // その他のボタン - タッチ最適化
+    addTouchOptimizedListener(document.getElementById('nextStageBtn'), nextStage);
+    addTouchOptimizedListener(document.getElementById('restartBtn'), () => {
+        resetGame();
+        startGame();
+    });
+    addTouchOptimizedListener(document.getElementById('retryBtn'), () => {
+        startStage(gameState.currentStage);
+        showScreen('gameScreen');
+    });
+    addTouchOptimizedListener(document.getElementById('titleBtn'), () => {
+        stopBGM();
+        resetGame();
+        showScreen('startScreen');
+    });
+    addTouchOptimizedListener(document.getElementById('assassinateButton'), assassinateLord);
+    
+    // キーボードイベント
     document.addEventListener('keydown', (e) => {
         keys[e.key] = true;
         if (e.key === 'a' || e.key === 'A') attackWithSword();
@@ -63,15 +152,80 @@ function setupEventListeners() {
     });
     document.addEventListener('keyup', (e) => { keys[e.key] = false; });
     
+    // 移動ボタン - タッチ最適化
     ['upBtn', 'downBtn', 'leftBtn', 'rightBtn'].forEach(id => {
         const btn = document.getElementById(id);
-        btn.addEventListener('touchstart', (e) => { e.preventDefault(); keys[id] = true; });
-        btn.addEventListener('touchend', (e) => { e.preventDefault(); keys[id] = false; });
+        btn.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            keys[id] = true;
+        }, { passive: false });
+        btn.addEventListener('touchend', (e) => {
+            e.preventDefault();
+            keys[id] = false;
+        }, { passive: false });
+        btn.addEventListener('touchcancel', (e) => {
+            e.preventDefault();
+            keys[id] = false;
+        }, { passive: false });
     });
     
-    document.getElementById('btnA').addEventListener('click', attackWithSword);
-    document.getElementById('btnB').addEventListener('click', throwBomb);
-    document.getElementById('btnC').addEventListener('click', throwShuriken);
+    // 攻撃ボタン - タッチ最適化とダブルタップ防止
+    const attackBtnA = document.getElementById('btnA');
+    addTouchOptimizedListener(attackBtnA, preventDoubleTap(() => attackWithSword()));
+    
+    const attackBtnB = document.getElementById('btnB');
+    addTouchOptimizedListener(attackBtnB, preventDoubleTap(() => throwBomb()));
+    
+    const attackBtnC = document.getElementById('btnC');
+    addTouchOptimizedListener(attackBtnC, preventDoubleTap(() => throwShuriken()));
+    
+    // iOS Safari のバウンススクロール防止
+    document.addEventListener('touchmove', (e) => {
+        if (e.target === document.body || e.target === document.documentElement) {
+            e.preventDefault();
+        }
+    }, { passive: false });
+    
+    // 画面の向き変更時のリサイズ処理
+    window.addEventListener('orientationchange', () => {
+        setTimeout(() => {
+            // キャンバスのサイズを再計算
+            if (canvas) {
+                resizeCanvas();
+            }
+        }, 100);
+    });
+    
+    window.addEventListener('resize', () => {
+        if (canvas) {
+            resizeCanvas();
+        }
+    });
+}
+
+// キャンバスのリサイズ処理
+function resizeCanvas() {
+    if (!canvas) return;
+    
+    const maxWidth = window.innerWidth - 40;
+    const maxHeight = window.innerHeight - 200;
+    const aspectRatio = GAME_CONFIG.canvasWidth / GAME_CONFIG.canvasHeight;
+    
+    let newWidth = GAME_CONFIG.canvasWidth;
+    let newHeight = GAME_CONFIG.canvasHeight;
+    
+    if (maxWidth < GAME_CONFIG.canvasWidth) {
+        newWidth = maxWidth;
+        newHeight = newWidth / aspectRatio;
+    }
+    
+    if (maxHeight < newHeight) {
+        newHeight = maxHeight;
+        newWidth = newHeight * aspectRatio;
+    }
+    
+    canvas.style.width = newWidth + 'px';
+    canvas.style.height = newHeight + 'px';
 }
 
 function showScreen(screenId) {
