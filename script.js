@@ -2,10 +2,10 @@
 const GAME_CONFIG = {
     canvasWidth: 800,
     canvasHeight: 600,
-    playerSpeed: 4,
-    enemySpeed: 1,
-    samuraiSpeed: 2.0,  // 1.5 → 2.0に変更
-    ghostSpeed: 0.8,
+    playerSpeed: 4.8,      // 4 → 4.8 (1.2倍)
+    enemySpeed: 1.2,       // 1 → 1.2 (1.2倍)
+    samuraiSpeed: 2.4,     // 2.0 → 2.4 (1.2倍)
+    ghostSpeed: 0.96,      // 0.8 → 0.96 (1.2倍)
     swordRange: 50,
     shurikenRange: 200,
     shurikenSpeed: 8,
